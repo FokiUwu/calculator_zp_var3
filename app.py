@@ -3,6 +3,7 @@ from PyQt5.QtWidgets import (
     QApplication, QWidget, QLabel, QLineEdit,
     QVBoxLayout, QPushButton, QComboBox, QMessageBox
 )
+from PyQt5.QtCore import Qt
 import matplotlib.pyplot as plt
 
 
@@ -11,85 +12,126 @@ class SalaryCalc(QWidget):
         super().__init__()
         self.initUI()
 
+        # Тарифная сетка
+        self.tariff_grid = {
+            1: 1.00,
+            2: 1.30,
+            3: 1.55,
+            4: 1.85
+        }
+
     def initUI(self):
         self.setWindowTitle("Расчет расходной части заработной платы")
-        self.setGeometry(200, 200, 500, 500)
+        self.setFixedSize(420, 580)
 
-        self.layout = QVBoxLayout(self)
+        self.setStyleSheet("""
+            QWidget { font-size: 14px; }
+            QLabel#title {
+                font-size: 18px;
+                font-weight: bold;
+            }
+            QLineEdit, QComboBox {
+                padding: 6px;
+            }
+            QPushButton {
+                padding: 8px;
+                font-weight: bold;
+            }
+        """)
 
-        # Количество иждивенцев
-        self.label_dep = QLabel("Количество иждивенцев (1–10)")
-        self.layout.addWidget(self.label_dep)
+        layout = QVBoxLayout(self)
+        layout.setSpacing(10)
 
-        self.dep_input = QLineEdit(self)
-        self.layout.addWidget(self.dep_input)
+        title = QLabel("Расчет удержаний из заработной платы")
+        title.setObjectName("title")
+        title.setAlignment(Qt.AlignCenter)
+        layout.addWidget(title)
 
-        # Фиксированные значения
-        self.label_worker = QLabel("Вычет на работника, руб.: 500")
-        self.layout.addWidget(self.label_worker)
+        # Тарифный разряд
+        layout.addWidget(QLabel("Тарифный разряд:"))
+        self.tariff_box = QComboBox()
+        self.tariff_box.addItems(["1", "2", "3", "4"])
+        layout.addWidget(self.tariff_box)
 
-        self.label_child = QLabel("Вычет на 1 иждивенца, руб.: 1200")
-        self.layout.addWidget(self.label_child)
+        # Иждивенцы
+        layout.addWidget(QLabel("Количество иждивенцев (0–10):"))
+        self.dep_input = QLineEdit()
+        self.dep_input.setPlaceholderText("Введите число")
+        layout.addWidget(self.dep_input)
+
+        # Вычеты
+        layout.addWidget(QLabel("Вычет на работника: 500 руб."))
+        layout.addWidget(QLabel("Вычет на 1 иждивенца: 1200 руб."))
 
         # Профсоюз
-        self.label_union = QLabel("Членство в профсоюзе")
-        self.layout.addWidget(self.label_union)
-
-        self.union_box = QComboBox(self)
+        layout.addWidget(QLabel("Членство в профсоюзе:"))
+        self.union_box = QComboBox()
         self.union_box.addItems(["да", "нет"])
-        self.layout.addWidget(self.union_box)
+        layout.addWidget(self.union_box)
 
-        # Кнопки
-        self.btn_ndfl = QPushButton("НДФЛ")
+        # НДФЛ
+        self.btn_ndfl = QPushButton("Рассчитать НДФЛ")
         self.btn_ndfl.clicked.connect(self.calc_ndfl)
-        self.layout.addWidget(self.btn_ndfl)
+        layout.addWidget(self.btn_ndfl)
 
-        self.ndfl_result = QLineEdit(self)
-        self.layout.addWidget(self.ndfl_result)
+        self.ndfl_result = QLineEdit()
+        self.ndfl_result.setReadOnly(True)
+        layout.addWidget(self.ndfl_result)
 
-        self.btn_union = QPushButton("Профсоюзный взнос")
+        # Профсоюзный взнос
+        self.btn_union = QPushButton("Рассчитать профсоюзный взнос")
         self.btn_union.clicked.connect(self.calc_union_fee)
-        self.layout.addWidget(self.btn_union)
+        layout.addWidget(self.btn_union)
 
-        self.union_result = QLineEdit(self)
-        self.layout.addWidget(self.union_result)
+        self.union_result = QLineEdit()
+        self.union_result.setReadOnly(True)
+        layout.addWidget(self.union_result)
 
+        # Итого
         self.btn_total = QPushButton("Итого удержано")
         self.btn_total.clicked.connect(self.calc_total)
-        self.layout.addWidget(self.btn_total)
+        layout.addWidget(self.btn_total)
 
-        self.total_result = QLineEdit(self)
-        self.layout.addWidget(self.total_result)
+        self.total_result = QLineEdit()
+        self.total_result.setReadOnly(True)
+        layout.addWidget(self.total_result)
 
-        self.btn_chart = QPushButton("Гистограмма занятости")
+        # Гистограмма
+        self.btn_chart = QPushButton("Гистограмма удержаний")
         self.btn_chart.clicked.connect(self.show_chart)
-        self.layout.addWidget(self.btn_chart)
+        layout.addWidget(self.btn_chart)
 
     def get_dependents(self):
         try:
             dep = int(self.dep_input.text())
-            if dep < 1 or dep > 10:
+            if not 0 <= dep <= 10:
                 raise ValueError
             return dep
         except ValueError:
-            QMessageBox.warning(self, "Ошибка", "Введите число иждивенцев от 1 до 10")
+            QMessageBox.warning(
+                self,
+                "Ошибка",
+                "Введите количество иждивенцев от 0 до 10"
+            )
             return None
+    def get_salary(self):
+        base_salary = 28000
+        grade = int(self.tariff_box.currentText())
+        coef = self.tariff_grid[grade]
+        return base_salary * coef
 
     def calc_ndfl(self):
         dep = self.get_dependents()
         if dep is None:
             return
 
-        salary = 28000
+        salary = self.get_salary()
         ndfl = (salary - 500 - dep * 1200) * 13 / 100
         self.ndfl_result.setText(f"{ndfl:.2f}")
 
     def calc_union_fee(self):
-        salary = 28000
-        if self.union_box.currentText() == "да":
-            fee = salary * 1 / 100
-        else:
-            fee = 0
+        salary = self.get_salary()
+        fee = salary * 0.01 if self.union_box.currentText() == "да" else 0
         self.union_result.setText(f"{fee:.2f}")
 
     def calc_total(self):
@@ -97,9 +139,7 @@ class SalaryCalc(QWidget):
         self.calc_union_fee()
 
         try:
-            ndfl = float(self.ndfl_result.text())
-            fee = float(self.union_result.text())
-            total = ndfl + fee
+            total = float(self.ndfl_result.text()) + float(self.union_result.text())
             self.total_result.setText(f"{total:.2f}")
         except ValueError:
             pass
@@ -112,10 +152,7 @@ class SalaryCalc(QWidget):
             QMessageBox.warning(self, "Ошибка", "Сначала выполните расчёты")
             return
 
-        names = ["НДФЛ", "Профсоюзный взнос"]
-        values = [ndfl, fee]
-
-        plt.bar(names, values)
+        plt.bar(["НДФЛ", "Профсоюзный взнос"], [ndfl, fee])
         plt.title("Структура удержаний")
         plt.ylabel("Сумма, руб.")
         plt.show()
